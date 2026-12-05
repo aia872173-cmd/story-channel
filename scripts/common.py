@@ -61,22 +61,20 @@ def duration(path):
 def cf_image(prompt, path):
     acct, tok = os.environ["CF_ACCOUNT_ID"], os.environ["CF_API_TOKEN"]
     url = f"https://api.cloudflare.com/client/v4/accounts/{acct}/ai/run/@cf/black-forest-labs/flux-1-schnell"
-    r = requests.post(url, headers={"Authorization": f"Bearer {tok}"}, json={"prompt": prompt, "steps": 4}, timeout=120)
-    if r.status_code != 200:
-        return False
-    img = r.json().get("result", {}).get("image")
-    if not img:
-        return False
-    open(path, "wb").write(base64.b64decode(img))
-    return True
+    for i in range(3):
+        try:
+            r = requests.post(url, headers={"Authorization": f"Bearer {tok}"}, json={"prompt": prompt, "steps": 4}, timeout=120)
+            img = r.json().get("result", {}).get("image") if r.status_code == 200 else None
+            if img:
+                open(path, "wb").write(base64.b64decode(img))
+                return True
+        except Exception:
+            pass
+        time.sleep(10 * (i + 1))
+    return False
 
 
 def pexels_image(query, path):
-    r = requests.get("https://api.pexels.com/v1/search", timeout=60,
-                     headers={"Authorization": os.environ["PEXELS_API_KEY"]},
-                     params={"query": query, "per_page": 5, "orientation": "landscape"})
-    if r.status_code != 200 or not r.json().get("photos"):
-        return None
-    p = r.json()["photos"][0]
-    open(path, "wb").write(requests.get(p["src"]["large2x"], timeout=60).content)
-    return f"Photo by {p['photographer']} on Pexels: {p['url']}"
+    # Stock-photo fallback is OFF: Pexels paused new API keys. Returning None makes the run stop
+    # (nothing uploaded) if Cloudflare cannot make an image after 3 tries.
+    return None
