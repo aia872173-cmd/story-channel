@@ -1,0 +1,46 @@
+name: story-channel
+on:
+  # Automatic schedule is OFF. To turn it on later, delete only the # character at the
+  # start of the next 3 lines (schedule: and the two cron lines). Keep the spaces.
+  #schedule:
+  #  - cron: "0 5 * * 1,3,5,0"   # long video: Mon, Wed, Fri, Sun, 08:00 Riyadh
+  #  - cron: "0 5 * * 2,4,6"     # Shorts: Tue, Thu, Sat, 08:00 Riyadh
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: "long or short"
+        type: choice
+        options: [short, long]
+        default: short
+permissions:
+  contents: write
+jobs:
+  produce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install -r requirements.txt
+      - name: Make one video and upload it as PRIVATE
+        env:
+          KIND: ${{ github.event_name == 'workflow_dispatch' && inputs.kind || (github.event.schedule == '0 5 * * 2,4,6' && 'short' || 'long') }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python scripts/produce.py "$KIND"
+      - name: Save topic history
+        run: |
+          git config user.name "story-bot"
+          git config user.email "story-bot@users.noreply.github.com"
+          git add data/history.json
+          git commit -m "history" || true
+          git pull --rebase || true
+          git push || true
