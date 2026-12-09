@@ -4,22 +4,32 @@ UA = {"User-Agent": "story-channel-bot/1.0 (personal YouTube project)"}
 
 
 def gemini(prompt, json_mode=False, retries=4):
-    model = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    first = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
+    models = [first] + [m for m in ("gemini-3.1-flash-lite", "gemini-2.5-flash-lite") if m != first]
     body = {"contents": [{"parts": [{"text": prompt}]}]}
     if json_mode:
         body["generationConfig"] = {"responseMimeType": "application/json"}
-    for i in range(retries):
-        r = requests.post(url, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, json=body, timeout=180)
-        if r.status_code == 200:
-            parts = r.json()["candidates"][0]["content"]["parts"]
-            text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
-            return json.loads(text) if json_mode else text
-        if r.status_code in (429, 500, 503):
-            time.sleep(30 * (i + 1))
-            continue
-        raise RuntimeError(f"Gemini error {r.status_code}")
-    raise RuntimeError("Gemini free quota exhausted or unavailable. Run stopped, nothing was uploaded.")
+    last = ""
+    for model in models:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        for i in range(retries if model == first else 2):
+            r = requests.post(url, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, json=body, timeout=180)
+            if r.status_code == 200:
+                parts = r.json()["candidates"][0]["content"]["parts"]
+                text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+                return json.loads(text) if json_mode else text
+            try:
+                err = r.json().get("error", {})
+                detail = f'{str(err.get("status", ""))[:40]} {str(err.get("message", ""))[:200]}'
+            except Exception:
+                detail = "no JSON error"
+            last = f"{model} HTTP {r.status_code}: {detail}"
+            print("Gemini error:", last, flush=True)
+            if r.status_code in (429, 500, 503):
+                time.sleep(20 * (i + 1))
+                continue
+            break
+    raise RuntimeError("Gemini failed. Last error: " + last + " Run stopped, nothing was uploaded.")
 
 
 def wikipedia_text(title):
@@ -78,3 +88,4 @@ def pexels_image(query, path):
     # Stock-photo fallback is OFF: Pexels paused new API keys. Returning None makes the run stop
     # (nothing uploaded) if Cloudflare cannot make an image after 3 tries.
     return None
+
