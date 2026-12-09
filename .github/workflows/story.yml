@@ -1,10 +1,9 @@
 name: story-channel
 on:
-  # Automatic schedule is OFF. To turn it on later, delete only the # character at the
-  # start of the next 3 lines (schedule: and the two cron lines). Keep the spaces.
+  # Automatic schedule is ON: long video Mon/Wed/Fri/Sun 08:07 Riyadh, Shorts every day 10:07 Riyadh.
   schedule:
-    - cron: "0 5 * * 1,3,5,0"   # long video: Mon, Wed, Fri, Sun, 08:00 Riyadh
-    - cron: "0 5 * * 2,4,6"     # Shorts: Tue, Thu, Sat, 08:00 Riyadh
+    - cron: "7 5 * * 1,3,5,0"   # long video: Mon, Wed, Fri, Sun, 08:00 Riyadh
+    - cron: "7 7 * * *"         # Shorts: every day, 10:07 Riyadh
   workflow_dispatch:
     inputs:
       kind:
@@ -14,6 +13,9 @@ on:
         default: short
 permissions:
   contents: write
+concurrency:
+  group: story
+  cancel-in-progress: false
 jobs:
   produce:
     runs-on: ubuntu-latest
@@ -27,7 +29,7 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Make one video and upload it as PRIVATE
         env:
-          KIND: ${{ github.event_name == 'workflow_dispatch' && inputs.kind || (github.event.schedule == '0 5 * * 2,4,6' && 'short' || 'long') }}
+          KIND: ${{ github.event_name == 'workflow_dispatch' && inputs.kind || (github.event.schedule == '7 5 * * 1,3,5,0' && 'long' || 'short') }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -44,3 +46,4 @@ jobs:
           git commit -m "history" || true
           git pull --rebase || true
           git push || true
+
