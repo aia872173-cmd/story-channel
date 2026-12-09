@@ -2,9 +2,9 @@ name: story-channel
 on:
   # Automatic schedule is OFF. To turn it on later, delete only the # character at the
   # start of the next 3 lines (schedule: and the two cron lines). Keep the spaces.
-  #schedule:
-  #  - cron: "0 5 * * 1,3,5,0"   # long video: Mon, Wed, Fri, Sun, 08:00 Riyadh
-  #  - cron: "0 5 * * 2,4,6"     # Shorts: Tue, Thu, Sat, 08:00 Riyadh
+  schedule:
+   - cron: "0 5 * * 1,3,5,0"   # long video: Mon, Wed, Fri, Sun, 08:00 Riyadh
+    - cron: "0 5 * * 2,4,6"     # Shorts: Tue, Thu, Sat, 08:00 Riyadh
   workflow_dispatch:
     inputs:
       kind:
