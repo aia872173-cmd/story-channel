@@ -13,7 +13,13 @@ def gemini(prompt, json_mode=False, retries=4):
     for model in models:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         for i in range(retries if model == first else 2):
-            r = requests.post(url, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, json=body, timeout=180)
+            try:
+                r = requests.post(url, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, json=body, timeout=(20, 300))
+            except requests.exceptions.RequestException as e:
+                last = f"{model} {type(e).__name__}"
+                print("Gemini error:", last, flush=True)
+                time.sleep(15 * (i + 1))
+                continue
             if r.status_code == 200:
                 parts = r.json()["candidates"][0]["content"]["parts"]
                 text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
